@@ -87,10 +87,12 @@ const campos = f => `<label>Sentido<select name="sentido">${opc([['ida', 'Hacia 
 <label>Zona<select name="zona">${opc(yo.zonas.map(z => [z, z]), f.zona)}</select></label>
 <div class="dos"><label>Fecha<input type="date" name="fecha" value="${esc(f.fecha)}" min="${esc(yo.hoy)}" required></label><label>Hora<input type="time" name="hora" value="${esc(f.hora)}" required></label></div>`;
 
+
+const GUIA = `<div class="card guia"><b>Recorrido de 1 minuto</b><ol><li>Toca <b>Crear</b> y publica un grupo.</li><li>Usa <b>Simular que alguien pide unirse</b> y acéptalo.</li><li><b>Cierra el grupo</b> y registra una tarifa (ej. 10).</li><li>Toca <b>Acepto pagar</b> y luego <b>Simular aceptación</b>.</li><li>Usa el código para <b>iniciar</b> y <b>finalizar</b> el viaje.</li></ol><p class="mut">Las personas simuladas son ficticias y pasan por las mismas reglas del servidor.</p></div>`;
 async function cuerpoInicio() {
   const r = await api('GET', '/buscar?' + new URLSearchParams(filtro));
   return `<header class="v"><h1>Hola, ${esc(yo.nombre)}</h1><span class="tag s">Verificación de estudiante: simulada</span></header>
-  <form class="card" data-f="buscar"><b>¿A dónde vas?</b>${campos(filtro)}<button class="btn blk">Buscar compañeros</button></form>
+  ${GUIA}<form class="card" data-f="buscar"><b>¿A dónde vas?</b>${campos(filtro)}<button class="btn blk">Buscar compañeros</button></form>
   <h2 class="mt">Coincidencias (±15 min)</h2>${r.viajes.map(tarjeta).join('') || `<div class="card vacio"><p>Todavía no hay grupos con esa ruta y hora.</p><button class="btn blk" data-a="ir" data-v="publicar">Crear mi grupo</button></div>`}`;
 }
 const cuerpoPublicar = () => `<header class="v"><h1>Crear grupo</h1></header><form class="card" data-f="publicar">${campos(filtro)}
@@ -108,6 +110,19 @@ async function cuerpoPerfil() {
   <h2>Acerca de</h2><div class="card mut">RutaComún · Idea y proyecto de Blanca Beatriz Flores Aycaya. Esta demostración usa un servidor propio con las reglas del producto; GPS, mapa, verificación real y app móvil están pendientes.</div>
   <button class="btn sec blk" data-a="landing">Ver la presentación</button><button class="btn rojo blk" data-a="borrar">Borrar mis datos y salir</button>`;
 }
+function guia(v) {
+  const jefe = v.soyCreador, yoAcepte = v.aceptan && v.aceptan.includes(yo.id);
+  let t = '';
+  if (v.estado === 'PUBLISHED') t = !jefe ? 'Esperando que quien creó el grupo responda tu solicitud.' : v.solicitudes.length ? 'Paso 2 de 7 · Acepta la solicitud que llegó.' : v.miembros.length >= 2 ? 'Paso 3 de 7 · Ya son al menos 2: toca «Cerrar grupo».' : 'Paso 1 de 7 · Usa «Simular que alguien pide unirse» (más abajo) para probar a solas.';
+  else if (v.estado === 'COORDINATING') t = !v.tarifa ? 'Paso 4 de 7 · Registra la tarifa que dijo el taxista, por ejemplo 10.' : !yoAcepte ? 'Paso 5 de 7 · Revisa tu parte y toca «Acepto pagar».' : 'Paso 5 de 7 · Faltan aceptaciones: usa «Simular aceptación» (más abajo).';
+  else if (v.estado === 'CONFIRMED') t = jefe ? 'Paso 6 de 7 · Escribe el código que ves para iniciar el viaje.' : 'Todos aceptaron. Quien creó el grupo inicia el viaje con el código.';
+  else if (v.estado === 'IN_PROGRESS') t = jefe ? 'Paso 7 de 7 · Toca «Finalizar viaje».' : 'Viaje en curso.';
+  else if (v.estado === 'COMPLETED' && v.tarifa) {
+    const mia = v.reparto[yo.id], ahorro = v.tarifa - mia;
+    return `<div class="card guia"><b>¡Recorrido completo!</b><p>Pagaste <b>${soles(mia)}</b> en lugar de <b>${soles(v.tarifa)}</b>: un ahorro estimado de <b>${soles(ahorro)}</b> frente a hacer el mismo viaje solo.</p><p class="mut">Estimación con la tarifa registrada en esta demo; no es una cotización real de un taxista.</p></div>`;
+  }
+  return t ? `<div class="card guia"><span class="tag s">Guía de la demo</span><p>${esc(t)}</p></div>` : '';
+}
 async function cuerpoDetalle() {
   const v = await api('GET', '/viajes/' + sel), soy = v.soyMiembro, jefe = v.soyCreador;
   let h = `<header class="v"><button class="btn sec" data-a="ir" data-v="mis">‹ Mis viajes</button><h1 class="mt">Tu grupo</h1></header>
@@ -122,6 +137,7 @@ async function cuerpoDetalle() {
     else if (!soy && v.nMiembros < v.cupo) h += '<button class="btn blk" data-a="solicitar">Solicitar unirme</button>';
     else if (!soy) h += '<p class="mut">El grupo está completo.</p>';
   }
+  if (soy) h += guia(v);
   if (soy && v.tarifa && v.estado !== 'CANCELLED') {
     const miParte = v.reparto[yo.id];
     h += `<h2>Tarifa registrada</h2><div class="card"><div class="grande">${soles(v.tarifa)}</div><p class="mut">Acordada con el taxista e ingresada por el grupo. RutaComún no la verifica ni cobra.</p>${v.miembros.map(m => `<div class="fila"><span>${esc(m.nombre)}</span><b>${soles(v.reparto[m.id])}</b></div>`).join('')}<p class="mut">Los céntimos que no se dividen los asume quien creó el grupo.</p>

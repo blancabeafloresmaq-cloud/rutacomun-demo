@@ -10,7 +10,7 @@ const R = require('./reglas.js');
 const PUERTO = Number(process.env.PORT) || 3000;
 const ARCHIVO = process.env.DATA_FILE || path.join(__dirname, 'data', 'db.json');
 const PUBLICO = __dirname;
-const PUBLICOS = new Set(['index.html', 'app.js', 'estilo.css', 'icono.svg']);  // solo estos archivos se sirven
+const PUBLICOS = new Set(['index.html', 'app.js', 'estilo.css', 'icono.svg', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'og.png']);  // solo estos archivos se sirven
 const LIMITES = { usuarios: 300, viajes: 400, reportes: 500, cuerpo: 10_000, porMinuto: 120 };
 const ZONAS = ['Salcedo', 'Alto Puno', 'Jayllihuaya', 'Terminal Terrestre', 'Centro de Puno'];
 
@@ -201,7 +201,7 @@ async function api(req, res, url) {
   throw new HttpError(404, 'Ruta no encontrada.');
 }
 
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 function estatico(req, res, url) {
   let rel = decodeURIComponent(url.pathname); if (rel === '/') rel = '/index.html';
   const f = path.normalize(path.join(PUBLICO, rel));
